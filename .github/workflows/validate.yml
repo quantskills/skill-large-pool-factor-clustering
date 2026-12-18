@@ -1,4 +1,4 @@
-name: Validate template contract
+name: Validate skill
 
 on: [push, pull_request]
 
@@ -8,7 +8,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          path: skill-template
+          path: skill-large-pool-factor-clustering
       - uses: actions/checkout@v4
         with:
           repository: quantskills/registry
@@ -19,20 +19,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Install Registry validation dependencies
+      - name: Install dependencies
         run: |
-          if [ -f contract-registry/requirements-dev.txt ]; then
-            python -m pip install -r contract-registry/requirements-dev.txt
-          else
-            python -m pip install PyYAML
-          fi
+          python -m pip install -r contract-registry/requirements-dev.txt
+          python -m pip install -r skill-large-pool-factor-clustering/requirements.txt pytest
+      - name: Run tests
+        run: python -m pytest -q skill-large-pool-factor-clustering/tests
+      - name: Check CLI
+        run: python skill-large-pool-factor-clustering/scripts/run_large_pool.py --help
+      - name: Run synthetic smoke workflow
+        run: |
+          python skill-large-pool-factor-clustering/examples/generate_smoke_curves.py --output-file /tmp/skill_large_pool_factor_clustering-smoke/curves.csv --manifest-file /tmp/skill_large_pool_factor_clustering-smoke/manifest.json
+          python skill-large-pool-factor-clustering/scripts/run_large_pool.py --curves /tmp/skill_large_pool_factor_clustering-smoke/curves.csv --manifest /tmp/skill_large_pool_factor_clustering-smoke/manifest.json --output-dir /tmp/skill_large_pool_factor_clustering-smoke/out --train-start 2022-12-20 --train-end 2023-01-12 --n-clusters 3 --method average_linkage --memory-budget-mib 256 --random-state 7
       - name: Validate catalog contract
-        run: |
-          validator=contract-registry/scripts/validate_skill.py
-          if python "$validator" --help | grep -q -- "--contract-mode"; then
-            python "$validator" skill-template --contract-mode enforce
-          else
-            python skill-template/scripts/validate-registry-compat.py "$validator" skill-template
-          fi
+        run: python contract-registry/scripts/validate_skill.py skill-large-pool-factor-clustering --contract-mode enforce
+      - name: Validate output contract
+        run: python contract-registry/scripts/validate_contract.py /tmp/skill_large_pool_factor_clustering-smoke/out/average_linkage/k_3/ranked_factor_set.json
       - name: Validate optional qsh-form
-        run: node skill-template/scripts/validate-qsh-form.mjs skill-template/SKILL.md
+        run: node skill-large-pool-factor-clustering/scripts/validate-qsh-form.mjs skill-large-pool-factor-clustering/SKILL.md
